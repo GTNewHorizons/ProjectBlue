@@ -41,7 +41,7 @@ import mrtjp.projectred.core.*;
 public class ControlPanelRenderer extends BaseBlockRenderer<Block> {
 
     final static double h = 1 / 16.0; // Half thickness of control panel
-    final static double d1 = 0.001, d2 = 0.01; // Offsets to prevent z-fighting
+    final static double d1 = 0.003, d2 = 0.01; // Offsets to prevent z-fighting
     final static double d3 = 0.002; // Extra offset for back color indicators
 
     static float sideShading[] = { 0.5F, 1F, 0.8F, 0.8F, 0.6F, 0.6F };
