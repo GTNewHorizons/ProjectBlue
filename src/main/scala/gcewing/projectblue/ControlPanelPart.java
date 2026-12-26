@@ -9,6 +9,7 @@ package gcewing.projectblue;
 import static java.lang.Math.*;
 import static net.minecraftforge.common.util.Constants.NBT.*;
 
+import java.lang.ref.WeakReference;
 import java.util.*;
 
 import net.minecraft.block.*;
@@ -20,6 +21,9 @@ import net.minecraft.nbt.*;
 import net.minecraft.tileentity.*;
 import net.minecraft.util.*;
 import net.minecraft.world.*;
+import net.minecraftforge.common.util.FakePlayer;
+
+import com.google.common.collect.MapMaker;
 
 import codechicken.lib.data.*;
 import codechicken.lib.lighting.*;
@@ -61,6 +65,9 @@ public class ControlPanelPart extends PBFacePart /* JCuboidFacePart */
     byte[] controlStates = new byte[16];
     byte[] controlMetadata = new byte[16];
     public String[][] labels = new String[16][2];
+    static final int maxLabelLength = 6;
+    // The cell each player last opened the text screen for. A respawned player equals the old one, weakKeys uses ==
+    private static final Map<EntityPlayer, EditedCell> editedCells = new MapMaker().weakKeys().makeMap();
 
     public byte[] channelColors = new byte[16];
 
@@ -425,6 +432,10 @@ public class ControlPanelPart extends PBFacePart /* JCuboidFacePart */
     }
 
     void editText(int i, EntityPlayer player) {
+        if (player instanceof FakePlayer) {
+            return;
+        }
+        editedCells.put(player, new EditedCell(this, i));
         ProjectBlue.channel.sendEditControlPanelText(player, this, i);
     }
 
@@ -561,6 +572,37 @@ public class ControlPanelPart extends PBFacePart /* JCuboidFacePart */
     public void setLabel(int cell, int line, String text) {
         labels[cell][line] = text;
         changed();
+    }
+
+    static void setEditedLabel(EntityPlayer player, int cell, int line, String text) {
+        EditedCell edited = editedCells.get(player);
+        ControlPanelPart panel = edited == null ? null : edited.panel.get();
+        if (panel != null && cell == edited.cell
+                && panel.canEditText(player)
+                && line >= 0
+                && line < panel.labels[cell].length
+                && text.length() <= maxLabelLength
+                && text.equals(ChatAllowedCharacters.filerAllowedCharacters(text))) {
+            panel.setLabel(cell, line, text);
+        }
+    }
+
+    private boolean canEditText(EntityPlayer player) {
+        // Broken or unloaded panels can still have their old tile
+        return tile() != null && player.getDistanceSq(x() + 0.5, y() + 0.5, z() + 0.5) <= 64
+                && player.worldObj.getTileEntity(x(), y(), z()) == tile();
+    }
+
+    private static class EditedCell {
+
+        // Weak, the panel leads back to the player through its world
+        final WeakReference<ControlPanelPart> panel;
+        final int cell;
+
+        EditedCell(ControlPanelPart panel, int cell) {
+            this.panel = new WeakReference<>(panel);
+            this.cell = cell;
+        }
     }
 
     @Override

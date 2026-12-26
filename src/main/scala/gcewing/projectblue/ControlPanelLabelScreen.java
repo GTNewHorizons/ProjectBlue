@@ -17,11 +17,13 @@ public class ControlPanelLabelScreen extends GuiScreen {
 
     static String screenTitle = "Edit Control Panel Text";
     static int numLines = 2;
-    static int maxLength = 6;
+    static int maxLength = ControlPanelPart.maxLabelLength;
 
     ControlPanelPart part;
     int editingCell;
     int editingLine;
+    // What was typed here, the panel itself only changes once the server accepts it
+    final String[] typed = new String[numLines];
     GuiButton doneButton;
     int updateCounter;
 
@@ -55,7 +57,7 @@ public class ControlPanelLabelScreen extends GuiScreen {
 
     @Override
     protected void keyTyped(char c, int key) {
-        if (key == KEY_UP) editingLine = (editingLine - 1) % numLines;
+        if (key == KEY_UP) editingLine = (editingLine + numLines - 1) % numLines;
         else if (key == KEY_DOWN || key == KEY_RETURN || key == KEY_NUMPADENTER)
             editingLine = (editingLine + 1) % numLines;
         else if (key == KEY_BACK) backspace();
@@ -81,12 +83,12 @@ public class ControlPanelLabelScreen extends GuiScreen {
     }
 
     String getLine(int i) {
-        return part.labels[editingCell][i];
+        return typed[i] != null ? typed[i] : part.labels[editingCell][i];
     }
 
     void setLine(String s) {
-        part.labels[editingCell][editingLine] = s;
-        ProjectBlue.channel.sendUpdateControlPanelText(part, editingCell, editingLine, s);
+        typed[editingLine] = s;
+        ProjectBlue.channel.sendUpdateControlPanelText(editingCell, editingLine, s);
     }
 
     @Override
