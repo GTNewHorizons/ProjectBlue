@@ -6,6 +6,8 @@
 
 package gcewing.projectblue;
 
+import static net.minecraftforge.common.util.Constants.NBT.*;
+
 import java.util.*;
 
 import net.minecraft.client.gui.*;
@@ -53,9 +55,8 @@ public class ProjectBlueChannel extends BaseNBTChannel<ProjectBlueChannel.Messag
         sendToPlayer(Message.EDIT_CONTROL_PANEL_TEXT, nbt, player);
     }
 
-    public void sendUpdateControlPanelText(ControlPanelPart part, int cell, int line, String text) {
+    public void sendUpdateControlPanelText(int cell, int line, String text) {
         NBTTagCompound nbt = new NBTTagCompound();
-        setPart(nbt, part);
         nbt.setInteger("cell", cell);
         nbt.setInteger("line", line);
         nbt.setString("text", text);
@@ -63,12 +64,9 @@ public class ProjectBlueChannel extends BaseNBTChannel<ProjectBlueChannel.Messag
     }
 
     void onReceiveUpdateControlpanelText(NBTTagCompound nbt, EntityPlayer player) {
-        TMultiPart part = getServerPart(nbt, player);
-        if (part instanceof ControlPanelPart) {
-            int cell = nbt.getInteger("cell");
-            int line = nbt.getInteger("line");
-            String text = nbt.getString("text");
-            ((ControlPanelPart) part).setLabel(cell, line, text);
+        if (nbt.hasKey("text", TAG_STRING)) {
+            ControlPanelPart
+                    .setEditedLabel(player, nbt.getInteger("cell"), nbt.getInteger("line"), nbt.getString("text"));
         }
     }
 
@@ -77,10 +75,6 @@ public class ProjectBlueChannel extends BaseNBTChannel<ProjectBlueChannel.Messag
         nbt.setInteger("blockY", part.y());
         nbt.setInteger("blockZ", part.z());
         nbt.setInteger("partIndex", part.tile().jPartList().indexOf(part));
-    }
-
-    TMultiPart getServerPart(NBTTagCompound nbt, EntityPlayer player) {
-        return getPart(nbt, player.getEntityWorld());
     }
 
     public static TMultiPart getPart(NBTTagCompound nbt, World world) {
