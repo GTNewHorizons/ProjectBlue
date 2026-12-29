@@ -18,6 +18,7 @@ import cpw.mods.fml.common.registry.*;
 import cpw.mods.fml.relauncher.*;
 import io.netty.buffer.*;
 import io.netty.channel.*;
+import io.netty.handler.codec.DecoderException;
 
 public abstract class BaseNBTChannel<PACKET_TYPE extends Enum<?>> {
 
@@ -30,8 +31,8 @@ public abstract class BaseNBTChannel<PACKET_TYPE extends Enum<?>> {
         for (Side side : Side.values()) {
             // System.out.printf("BaseNBTChannel: Adding NBTHandler to %s side\n", side);
             ChannelPipeline pipe = channels.get(side).pipeline();
-            pipe.removeLast(); // Remove the LastInboundHandler
-            pipe.addLast(new NBTHandler<PACKET_TYPE>(this, side));
+            // The last handler has to stay last, it passes errors on to FML
+            pipe.addBefore(pipe.lastContext().name(), "NBTHandler", new NBTHandler<PACKET_TYPE>(this, side));
             // System.out.printf("Handlers on %s side:\n", side);
             // for (Map.Entry<String, ChannelHandler> e : pipe) {
             // System.out.printf("...%s: %s\n", e.getKey(), e.getValue());
@@ -116,11 +117,22 @@ public abstract class BaseNBTChannel<PACKET_TYPE extends Enum<?>> {
                 ObjectInputStream stream = new ValidatingObjectInputStream(bytes, BaseNBTChannel.this.getPacketType());
                 msg.type = (PACKET_TYPE) stream.readObject();
                 // System.out.printf("BaseNBTChannel: Received type %s\n", msg.type);
-                msg.nbt = CompressedStreamTools.read(new DataInputStream(stream));
+                msg.nbt = CompressedStreamTools
+                        .func_152456_a(new DataInputStream(stream), new NBTSizeTracker(2097152L));
                 // System.out.printf("BaseNBTChannel: Received nbt %s\n", msg.nbt);
                 // System.out.printf("NBTCodec decoded %s %s into %s\n", msg.type, msg.nbt, msg);
             } catch (Exception e) {
                 throw new RuntimeException(e);
+            }
+        }
+
+        @Override
+        public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
+            // FML logs these when it closes the connection, super would log them a second time
+            if (cause instanceof DecoderException) {
+                ctx.fireExceptionCaught(cause);
+            } else {
+                super.exceptionCaught(ctx, cause);
             }
         }
 
@@ -184,6 +196,11 @@ public abstract class BaseNBTChannel<PACKET_TYPE extends Enum<?>> {
                 throw new RuntimeException();
             }
             return super.resolveClass(desc);
+        }
+
+        @Override
+        protected Class<?> resolveProxyClass(String[] interfaces) throws IOException {
+            throw new InvalidClassException("Proxy classes are not allowed");
         }
     }
 }
